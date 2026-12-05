@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # CLASSIFY: L1
-"""V-151U-R5: local durable admission plus create-only remote pre-spend fencing."""
+"""V-152: local durable admission plus recovery-verified remote pre-spend fencing."""
 import os, sys, json, hashlib, datetime, re, fcntl
 from pathlib import Path
 from scipy.stats import chisquare

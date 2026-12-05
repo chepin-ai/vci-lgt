@@ -1,0 +1,76 @@
+{
+  "S_real_pilot": null,
+  "actionlint": {
+    "diagnostics": [],
+    "returncode": 0
+  },
+  "authority_contract": "JOURNAL_FSYNC_THEN_PRIMARY_KEY_INSERT_COMMIT_BEFORE_201__UNION_RECOVERY",
+  "beat": "V-152",
+  "chain_233_modified": false,
+  "classification": "CLASSIFY: L1",
+  "classify": "L1",
+  "concurrency": {
+    "admissions_per_round": 1,
+    "clients_per_round": 6,
+    "rounds": 6
+  },
+  "cross_machine_tested": false,
+  "current_real_task_status": "UNKNOWN_NOT_RETRIEVED_IN_V152",
+  "evidence_sha256": {
+    "V152-BOOTSTRAP-SCAN.json": "4cd2aded59b42547294d4d03239c0ab106c53132cebede0fa613295e05dff53b",
+    "V152-COLLABORATION.json": "a6682a0fdc52d6356b8252ad9d8281a0f107bc52d5e32d6ad84203b6ab2ccb8d",
+    "V152-CONCURRENCY-PRODUCTION.json": "c63e18da1da080abf0d5c57accbe5bd36a8ba631b2ba1c9c2d9091f16299ce4b",
+    "V152-EXTERNAL-ANCHORS.json": "eed57f900d779bb1346ea5249e98f9be5ade840a9bbf322a0224902161aff243",
+    "V152-INDEPENDENT-BLACKBOX.json": "d93278c15a40107eb98829a4c112e307acb335f53bcf49e564cf2da26a7eb232",
+    "V152-PROCESS-CRASH.json": "4bd8c5a86b37175a6e73b9b80dbd0be24fa0666ebb4f0a97a99420457f06388b",
+    "V152-PROTOCOL.md": "7e14f941df6dadc2289b34f0d3ba6b88359eceee9a9f61a342616c841771c513",
+    "V152-R5-STALE-BACKUP-RED.json": "87aa327483b1b2b2f378c3783a30519e50489104c63ea6e5a326cac002263c84",
+    "V152-RECOVERY-MATRIX.json": "c8c3b630b4e437299ea7142f37ba92f67b4433ab33c012a0ee9a6d2861df2d78",
+    "V152-SCOPE.json": "132e4347dc4844f5f8229734877a6a98de0089293f5e412a0337c724b0e8326a",
+    "V152-STATIC-CHECKS.json": "aec86fbb4a35266c81bfc7dfa85495d490234f3df2a371657c08c4250439e8ae",
+    "V152-WEAKNESS-MATRIX.json": "3a0e1f1f5b4028af2599f50477e3b68339472001515d1f4f381fae64458cef8c",
+    "V152-Z3.json": "a04b09978eed0c3e66515d8f483312443237f496ae96cd62e26abe76f07da9c5"
+  },
+  "fail_closed_corruption_cases": 3,
+  "independent_blackbox": {
+    "production_client_imported": false,
+    "production_server_imported": false,
+    "total_rollback_reproduced": true
+  },
+  "multi_replica_consensus_claimed": false,
+  "new_FIRE": 0,
+  "new_RETRIEVE": 0,
+  "new_real_quantum_jobs": 0,
+  "os_crash_tested": false,
+  "platform_exactly_once_claimed": false,
+  "power_loss_tested": false,
+  "production_coordinator_entry": "ci/quafu_rac_recovery_coordinator.py",
+  "production_entry": {
+    "second_send_attempts_after_stale_db": 0,
+    "synthetic_sends_total": 1
+  },
+  "protocol": "lgt.recovery-journal-union-admission.v1",
+  "r5_stale_backup_admissions": 2,
+  "real_platform_calls": 0,
+  "remote_cleanroom": {
+    "status": "NOT_YET_TESTED_AT_SOURCE_STAGE"
+  },
+  "repaired_recovery_cases": 4,
+  "resource_side_fencing_claimed": false,
+  "schema": "lgt.v152.public-l1.v1",
+  "scope": "loopback HTTP, local SQLite/journal, subprocess crash and synthetic producer stubs only",
+  "sealed": false,
+  "source_ref": null,
+  "tls_termination_tested": false,
+  "total_common_rollback_or_deletion": "LIMIT_CONFIRMED_SECOND_ADMISSION_1",
+  "ts_plan": "2026-12-05T04:11:43Z",
+  "v151_or_r5_rewritten": false,
+  "verdict": "PASS_OFFLINE_WITH_EXPLICIT_LIMITS",
+  "workflow_dispatch": 0,
+  "z3": {
+    "intentional_sat_countermodels": 2,
+    "queries": 9,
+    "unsat_safety": 7,
+    "version": "5.4.2"
+  }
+}

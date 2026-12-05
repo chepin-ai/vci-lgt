@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ci.quafu_rac_io import load_json
 
-PROTOCOL = "lgt.remote-create-only-admission.v1"
+PROTOCOL = "lgt.recovery-journal-union-admission.v1"
 SHA_RE = re.compile(r"^[0-9a-f]{40,64}$")
 
 
@@ -122,6 +122,7 @@ def acquire_remote_fence(store, experiment, claimant):
         "readback": None,
         "platform_side_exactly_once_claimed": False,
         "cross_machine_test_claimed": False,
+        "recovery_observations": getattr(store, "recovery_observations", []),
     }
     try:
         own_sha = store.stage(claim)
@@ -371,11 +372,11 @@ class GitHubStore:
 class CoordinatorStore:
     """HTTP client for the reference SQLite unique-insert coordinator."""
 
-    name = "sqlite-unique-coordinator"
+    name = "sqlite-journal-union-recovery-coordinator"
     is_remote = True
     synthetic_only = False
     authoritative_admission = True
-    authority_contract = "PRIMARY_KEY_INSERT_OR_IGNORE_COMMIT_BEFORE_201"
+    authority_contract = "JOURNAL_FSYNC_THEN_PRIMARY_KEY_INSERT_COMMIT_BEFORE_201__UNION_RECOVERY"
 
     def __init__(self, base_url, token, timeout=20.0, transport=None):
         if not base_url.startswith(("https://", "http://")):
@@ -385,6 +386,7 @@ class CoordinatorStore:
         self.timeout = timeout
         self.transport = transport or self._urllib_transport
         self._claim = None
+        self.recovery_observations = []
 
     def _headers(self):
         value = "".join(["Bearer ", self._token])
@@ -418,10 +420,23 @@ class CoordinatorStore:
     def read(self, ref):
         path = "/claims/" + urllib.parse.quote(ref, safe="")
         status, document = self._request("GET", path)
+        if status not in {200, 404} or not isinstance(document, dict):
+            raise StoreUnavailable(f"coordinator read returned HTTP {status}")
+        if (document.get("authority_contract") != self.authority_contract
+                or document.get("recovery_verified") is not True):
+            raise StoreUnavailable("coordinator recovery authority is unattested")
+        observation = {
+            "operation": "READ", "http_status": status,
+            "journal_seq": document.get("journal_seq"), "journal_head": document.get("journal_head"),
+            "claim_count": document.get("claim_count"),
+        }
+        if (type(observation["journal_seq"]) is not int or observation["journal_seq"] < 0
+                or not re.fullmatch(r"[0-9a-f]{64}", str(observation["journal_head"]))
+                or type(observation["claim_count"]) is not int or observation["claim_count"] < 0):
+            raise StoreUnavailable("coordinator returned an invalid recovery witness")
+        self.recovery_observations.append(observation)
         if status == 404:
             return None
-        if status != 200 or not isinstance(document, dict):
-            raise StoreUnavailable(f"coordinator read returned HTTP {status}")
         value = document.get("object_sha")
         if not valid_object_sha(value):
             raise StoreUnavailable("coordinator returned an invalid object identity")
@@ -431,14 +446,28 @@ class CoordinatorStore:
         if self._claim is None:
             raise FenceConfigurationError("coordinator create precedes stage")
         try:
-            status, _ = self._request(
+            status, document = self._request(
                 "POST", "/claims", {"ref": ref, "object_sha": object_sha, "claim": self._claim}
             )
         except StoreUnavailable as exc:
             raise AmbiguousCreate("coordinator create outcome is unknown") from exc
-        if status == 201:
-            return
-        raise CreateRejected(status)
+        if status != 201:
+            raise CreateRejected(status)
+        if (not isinstance(document, dict) or document.get("created") is not True
+                or document.get("authority_contract") != self.authority_contract
+                or document.get("recovery_verified") is not True
+                or document.get("ref") != ref or document.get("object_sha") != object_sha):
+            raise StoreUnavailable("201 lacks the required recovery admission proof")
+        observation = {
+            "operation": "CREATE", "http_status": status,
+            "journal_seq": document.get("journal_seq"), "journal_head": document.get("journal_head"),
+            "claim_count": document.get("claim_count"),
+        }
+        if (type(observation["journal_seq"]) is not int or observation["journal_seq"] < 1
+                or not re.fullmatch(r"[0-9a-f]{64}", str(observation["journal_head"]))
+                or type(observation["claim_count"]) is not int or observation["claim_count"] < 1):
+            raise StoreUnavailable("201 contains an invalid recovery witness")
+        self.recovery_observations.append(observation)
 
 
 def store_from_environment():
