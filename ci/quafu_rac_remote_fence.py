@@ -14,7 +14,7 @@ from pathlib import Path
 
 from ci.quafu_rac_io import load_json
 
-PROTOCOL = "lgt.recovery-journal-union-admission.v1"
+PROTOCOL = "lgt.recovery-reentrant-union-admission.v1"
 SHA_RE = re.compile(r"^[0-9a-f]{40,64}$")
 
 
@@ -372,11 +372,11 @@ class GitHubStore:
 class CoordinatorStore:
     """HTTP client for the reference SQLite unique-insert coordinator."""
 
-    name = "sqlite-journal-union-recovery-coordinator"
+    name = "sqlite-serialized-reentrant-union-recovery-coordinator"
     is_remote = True
     synthetic_only = False
     authoritative_admission = True
-    authority_contract = "JOURNAL_FSYNC_THEN_PRIMARY_KEY_INSERT_COMMIT_BEFORE_201__UNION_RECOVERY"
+    authority_contract = "ADMISSION_LOCK_THROUGH_CERT__ATOMIC_JOURNAL_REBUILD__UNION_RECOVERY"
 
     def __init__(self, base_url, token, timeout=20.0, transport=None):
         if not base_url.startswith(("https://", "http://")):
@@ -390,7 +390,7 @@ class CoordinatorStore:
 
     def _headers(self):
         value = "".join(["Bearer ", self._token])
-        return {"Authorization": value, "Accept": "application/json", "User-Agent": "lgt-coordinator-v1"}
+        return {"Authorization": value, "Accept": "application/json", "User-Agent": "lgt-coordinator-v153"}
 
     def _urllib_transport(self, method, path, payload):
         data = None if payload is None else compact_json(payload).encode("utf-8")

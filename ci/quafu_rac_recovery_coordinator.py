@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 # CLASSIFY: L1
-"""V-152 single-node recovery coordinator.
+"""V-153 single-node serialized, crash-reentrant recovery coordinator.
 
 Safety scope: process crash and stale-backup restoration when each historical
 claim survives in at least one of the SQLite DB or the independent claim log.
+Admission and post-commit certification share one critical section. Recovery
+rebuilds a stale valid journal through an atomic temporary-file replacement;
+a malformed active journal still fails closed and is never truncated.
 No power-loss, network-filesystem, multi-replica, or resource-side claim.
 """
 import datetime
@@ -28,10 +31,20 @@ TIME_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 ZERO_HEAD = "0" * 64
 OLD_PROTOCOL = "lgt.remote-create-only-admission.v1"
-RECOVERABLE_PROTOCOLS = {PROTOCOL, OLD_PROTOCOL}
-CONTRACT = "JOURNAL_FSYNC_THEN_PRIMARY_KEY_INSERT_COMMIT_BEFORE_201__UNION_RECOVERY"
+V152_PROTOCOL = "lgt.recovery-journal-union-admission.v1"
+RECOVERABLE_PROTOCOLS = {PROTOCOL, V152_PROTOCOL, OLD_PROTOCOL}
+CONTRACT = "ADMISSION_LOCK_THROUGH_CERT__ATOMIC_JOURNAL_REBUILD__UNION_RECOVERY"
+# The journal record bytes remain V-152-compatible for forward recovery.
 JOURNAL_SCHEMA = "lgt.v152.claim-journal-record.v1"
-CERT_SCHEMA = "lgt.v152.recovery-certificate.v1"
+CERT_SCHEMA = "lgt.v153.recovery-certificate.v1"
+RECOVERY_EXIT_CODES = {
+    "BEFORE_REBUILD_WRITE": 110,
+    "PARTIAL_REBUILD_TEMP": 111,
+    "AFTER_TEMP_FSYNC_BEFORE_RENAME": 112,
+    "AFTER_RENAME_BEFORE_DIR_FSYNC": 113,
+    "AFTER_DB_INSERT_BEFORE_COMMIT": 114,
+    "AFTER_DB_COMMIT_BEFORE_CERT": 115,
+}
 
 
 class RecoveryError(RuntimeError):
@@ -187,6 +200,62 @@ def append_journal(path, records, rows):
     return records
 
 
+def write_all(fd, payload):
+    view = memoryview(payload)
+    while view:
+        written = os.write(fd, view)
+        if written <= 0:
+            raise OSError("short durable-file write")
+        view = view[written:]
+
+
+def recovery_fault(point):
+    """Synthetic-only real process exits; never active in ordinary deployment."""
+    if os.environ.get("LGT_SYNTHETIC_ONLY") != "1":
+        return
+    if os.environ.get("LGT_TEST_RECOVERY_FAULT") == point:
+        os._exit(RECOVERY_EXIT_CODES[point])
+
+
+def rewrite_journal_atomic(path, records, rows):
+    """Rebuild a valid active journal without exposing a partial replacement.
+
+    Temporary-file bytes are not authoritative evidence. Until os.replace, the
+    old valid active journal remains untouched; after it, the complete union is
+    visible. Directory fsync is issued, but power-loss durability is not claimed.
+    """
+    path = Path(path)
+    records = list(records)
+    seq = len(records)
+    prev = records[-1]["record_sha"] if records else ZERO_HEAD
+    for row in sorted(rows, key=lambda item: (item["created_utc"], item["ref"])):
+        seq += 1
+        document = journal_record(row, seq, prev)
+        records.append(document)
+        prev = document["record_sha"]
+    payload = b"".join(compact_json(document).encode("utf-8") + b"\n" for document in records)
+    temporary = Path(str(path) + ".rebuild.tmp")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(str(temporary), flags, 0o600)
+    try:
+        recovery_fault("BEFORE_REBUILD_WRITE")
+        if os.environ.get("LGT_SYNTHETIC_ONLY") == "1" and os.environ.get("LGT_TEST_RECOVERY_FAULT") == "PARTIAL_REBUILD_TEMP":
+            write_all(fd, payload[:max(1, len(payload) // 2)])
+            os.fsync(fd)
+            os._exit(RECOVERY_EXIT_CODES["PARTIAL_REBUILD_TEMP"])
+        write_all(fd, payload)
+        os.fsync(fd)
+        recovery_fault("AFTER_TEMP_FSYNC_BEFORE_RENAME")
+    finally:
+        os.close(fd)
+    os.replace(str(temporary), str(path))
+    recovery_fault("AFTER_RENAME_BEFORE_DIR_FSYNC")
+    fsync_dir(path.parent)
+    return records
+
+
 def ensure_schema(path):
     with sqlite3.connect(str(path)) as connection:
         connection.execute("PRAGMA journal_mode=DELETE")
@@ -199,7 +268,7 @@ def ensure_schema(path):
                created_utc TEXT NOT NULL
             ) WITHOUT ROWID"""
         )
-        connection.execute("PRAGMA user_version=152")
+        connection.execute("PRAGMA user_version=153")
         connection.commit()
         if connection.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise RecoveryError("SQLite integrity_check failed")
@@ -279,7 +348,7 @@ def initialize_recovery(db_path, journal_path):
     missing_journal = [db_rows[ref] for ref in sorted(set(db_rows) - set(journal_rows))]
     missing_db = [journal_rows[ref] for ref in sorted(set(journal_rows) - set(db_rows))]
     if missing_journal:
-        journal_records = append_journal(journal_path, journal_records, missing_journal)
+        journal_records = rewrite_journal_atomic(journal_path, journal_records, missing_journal)
     if missing_db:
         connection = sqlite3.connect(str(db_path), timeout=10, isolation_level=None)
         try:
@@ -291,7 +360,9 @@ def initialize_recovery(db_path, journal_path):
                     "INSERT INTO claims(ref,object_sha,claim_json,created_utc) VALUES(?,?,?,?)",
                     (row["ref"], row["object_sha"], row["claim_json"], row["created_utc"]),
                 )
+            recovery_fault("AFTER_DB_INSERT_BEFORE_COMMIT")
             connection.commit()
+            recovery_fault("AFTER_DB_COMMIT_BEFORE_CERT")
         except Exception:
             connection.rollback()
             raise
@@ -314,6 +385,9 @@ class RecoveryService:
         self.fault = fault
         self.poisoned = False
         self.poison_reason = None
+        # One service-level critical section covers admission, journal append,
+        # DB commit, and the durable post-commit recovery certificate.
+        self.admission_lock = threading.RLock()
         self.certificate = initialize_recovery(self.db_path, self.journal_path)
 
     def _base(self):
@@ -351,6 +425,10 @@ class RecoveryService:
         os._exit(103)
 
     def create(self, document):
+        with self.admission_lock:
+            return self._create_locked(document)
+
+    def _create_locked(self, document):
         if self.poisoned:
             return 503, {"error": "service poisoned; restart reconciliation required", "recovery_verified": False}
         if not isinstance(document, dict) or set(document) != {"ref", "object_sha", "claim"}:
@@ -460,7 +538,7 @@ def make_server(db_path, host="127.0.0.1", port=0, token="", journal_path=None, 
         service = RecoveryService(db_path, journal_path, token, clock=clock, fault=fault)
 
         class Handler(BaseHTTPRequestHandler):
-            server_version = "LGTRecoveryCoordinator/152"
+            server_version = "LGTRecoveryCoordinator/153"
 
             def log_message(self, fmt, *args):
                 return
