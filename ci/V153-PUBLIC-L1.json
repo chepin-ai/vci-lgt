@@ -31,8 +31,10 @@
     "V153-SCOPE.json": "7361db25f8bcfab0c06b158cde481f0c9fdf1e2c2483c57ff6d387526a591949",
     "V153-STATIC-CHECKS.json": "7c94cd3238e3209a06ac557fc205da2332cd3354378daca778a622c30cc39793",
     "V153-WEAKNESS-MATRIX.json": "fd9f0861cd6c489635960996119fc19e4bcb362f2d78c2d2d60448396604373a",
-    "V153-Z3.json": "eef0c383a2a47d474a5a92525d2811fdcf89995c219322177810444d678ca2a2"
+    "V153-Z3.json": "eef0c383a2a47d474a5a92525d2811fdcf89995c219322177810444d678ca2a2",
+    "remote_rebuild": "d68e8b792317382134025af0c49f7e39cd5dff45eb24fb7235635acd7c3404a8"
   },
+  "execution_files_byte_equal": true,
   "fail_closed_corruption_cases": 3,
   "fixed_schedule": {
     "A": 201,
@@ -83,14 +85,31 @@
     "second_recovery_idempotent": true
   },
   "remote_cleanroom": {
-    "status": "NOT_YET_TESTED_AT_SOURCE_STAGE"
+    "generated_evidence_byte_equal": 13,
+    "private_source_ref": "9752b7cffbe1dfac28dc28270e6d18211fae84db",
+    "public_source_ref": "f5ff11747081029529ad417567e2b02b1a2e69f0",
+    "regeneration_targets_removed_before_execution": 13,
+    "remote_rebuild_sha256": "d68e8b792317382134025af0c49f7e39cd5dff45eb24fb7235635acd7c3404a8",
+    "script_returncodes": {
+      "concurrency_production": 0,
+      "crash": 0,
+      "fix": 0,
+      "independent": 0,
+      "recovery": 0,
+      "recovery_crash": 0,
+      "red": 0,
+      "report": 0,
+      "static": 0,
+      "z3": 0
+    },
+    "status": "PASS"
   },
   "repaired_recovery_cases": 4,
   "resource_side_fencing_claimed": false,
   "schema": "lgt.v153.public-l1.v1",
   "scope": "loopback HTTP, local SQLite/journal, subprocess crash and synthetic producer stubs only",
   "sealed": false,
-  "source_ref": null,
+  "source_ref": "f5ff11747081029529ad417567e2b02b1a2e69f0",
   "tls_termination_tested": false,
   "total_common_rollback_or_deletion": "LIMIT_CONFIRMED_SECOND_ADMISSION_1",
   "ts_plan": "2026-12-05T11:13:17Z",
