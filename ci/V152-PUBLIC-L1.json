@@ -29,8 +29,10 @@
     "V152-SCOPE.json": "132e4347dc4844f5f8229734877a6a98de0089293f5e412a0337c724b0e8326a",
     "V152-STATIC-CHECKS.json": "aec86fbb4a35266c81bfc7dfa85495d490234f3df2a371657c08c4250439e8ae",
     "V152-WEAKNESS-MATRIX.json": "3a0e1f1f5b4028af2599f50477e3b68339472001515d1f4f381fae64458cef8c",
-    "V152-Z3.json": "a04b09978eed0c3e66515d8f483312443237f496ae96cd62e26abe76f07da9c5"
+    "V152-Z3.json": "a04b09978eed0c3e66515d8f483312443237f496ae96cd62e26abe76f07da9c5",
+    "remote_rebuild": "07a51533cded7d25dc78e27800c7b26bc59b1e2c0f28189cd8581ebb1a128336"
   },
+  "execution_files_byte_equal": true,
   "fail_closed_corruption_cases": 3,
   "independent_blackbox": {
     "production_client_imported": false,
@@ -53,14 +55,29 @@
   "r5_stale_backup_admissions": 2,
   "real_platform_calls": 0,
   "remote_cleanroom": {
-    "status": "NOT_YET_TESTED_AT_SOURCE_STAGE"
+    "generated_evidence_byte_equal": 11,
+    "private_source_ref": "5c21e7299e8c6ef9872b3cf807f7e05c24bc5b0e",
+    "public_source_ref": "131149cbf53ebf1fd35e75faeed62b51055b37f7",
+    "regeneration_targets_removed_before_execution": 11,
+    "remote_rebuild_sha256": "07a51533cded7d25dc78e27800c7b26bc59b1e2c0f28189cd8581ebb1a128336",
+    "script_returncodes": {
+      "concurrency_production": 0,
+      "crash": 0,
+      "independent": 0,
+      "recovery": 0,
+      "red": 0,
+      "report": 0,
+      "static": 0,
+      "z3": 0
+    },
+    "status": "PASS"
   },
   "repaired_recovery_cases": 4,
   "resource_side_fencing_claimed": false,
   "schema": "lgt.v152.public-l1.v1",
   "scope": "loopback HTTP, local SQLite/journal, subprocess crash and synthetic producer stubs only",
   "sealed": false,
-  "source_ref": null,
+  "source_ref": "131149cbf53ebf1fd35e75faeed62b51055b37f7",
   "tls_termination_tested": false,
   "total_common_rollback_or_deletion": "LIMIT_CONFIRMED_SECOND_ADMISSION_1",
   "ts_plan": "2026-12-05T04:11:43Z",
